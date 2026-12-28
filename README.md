@@ -16,7 +16,7 @@ Marketing spend has climbed significantly over 18 months (Jan 2025 – Jun 2026)
 
 ## Tools & Skills
 
-Excel (XLOOKUP, PivotTables) · MySQL (data cleaning, view-based data modeling, star schema design) · Power BI (data modeling, DAX, 5-page interactive report) · Python (two-proportion z-test for statistical significance, embedded directly in Power BI) · Statistical hypothesis testing · Marketing analytics (ROAS, ROI, RFM segmentation, funnel analysis, budget allocation)
+Excel (XLOOKUP, PivotTables) · SQL — MySQL and Google BigQuery (data cleaning, view-based data modeling, star schema design, UDFs) · Power BI (data modeling, DAX, 5-page interactive report) · Looker Studio (3-page dashboard) · Python (two-proportion z-test, embedded in Power BI) · Statistical hypothesis testing · Marketing analytics (ROAS, ROI, RFM segmentation, funnel analysis, budget allocation)
 
 ## Methodology
 
@@ -26,6 +26,7 @@ This project mirrors how a real analytics workflow scales with data volume, rath
 2. **SQL (MySQL)** — the same cleaning logic, rebuilt as a proper star-schema data model once the scale (5 source tables, 40,000+ funnel rows, multi-table joins) made Excel the wrong tool for the job.
 3. **Power BI** — the cleaned SQL views modeled into a 5-page interactive report with 19 DAX measures.
 4. **Python** — a two-proportion z-test embedded directly in Power BI to statistically validate the A/B test result, rather than relying on a raw percentage comparison.
+5. **BigQuery + Looker Studio (Dec 2026)**: rebuilt the cleaning and analysis layer in Google BigQuery and published a 3-page Looker Studio dashboard. This surfaced a data-quality bug in the MySQL build (see below).
 
 ## Repository Structure
 ```
@@ -35,21 +36,34 @@ sql/ → MySQL scripts: staging/cleaning, production views, analysis queries
 powerbi/ → The Power BI report file (.pbix)
 screenshots/ → Static images of all 5 report pages
 docs/ → 1-page executive summary (recruiter-facing)
+bigquery/     → BigQuery SQL: clean views, analysis queries, data-quality checks
 ```
 
 
 
 ## Key Findings
 
-**Channel ROI:** Blended paid ROAS across all channels is **1.39** (£44,179 total revenue on £17,687 paid spend). Affiliate is the standout performer (ROAS 5.30) despite the smallest budget; Meta Ads is below breakeven (ROAS 0.75) despite being the largest spend line.
+> **Correction (Dec 2026):** rebuilding the pipeline in BigQuery showed that 317 spend rows written with a "£" sign (£2,634, 13% of paid spend) had been silently converted to 0 in the original MySQL build. The figures below are the corrected ones. The Power BI screenshots further down still show the original figures.
 
-**Customer Segmentation:** Anti-Ageing customers are worth **£79.18/customer** — more than double Acne & Blemish (£36.70/customer) — despite Acne & Blemish having the largest customer base. Meta Ads, despite its poor overall ROAS, delivers a meaningful share of revenue from this highest-value persona — meaning a blanket "cut Meta Ads" recommendation would be too simplistic.
+**Channel ROI:** Blended paid ROAS is **1.21** (£24.65K paid-channel revenue on £20,321 paid spend). Affiliate is the standout performer (ROAS 4.27, £9 cost per order) despite the smallest budget. Meta Ads is below breakeven (ROAS 0.64, £64 cost per order) despite being the largest spend line, at about 61% of paid spend. Google Search 2.09 · Google Shopping 1.72.
 
-**Funnel Leakage:** Mobile and Desktop behave almost identically through Add-to-Cart and Checkout, but Mobile's Checkout→Purchase rate (41.6%) is nearly 28 percentage points behind Desktop's (69.5%) — pointing to a mobile checkout UX issue, not a targeting problem.
+**Customer Segmentation:** (keep your existing paragraph as it is)
 
-**A/B Test Validation:** October's email subject-line Variant B looked 56% better on raw conversion rate, but a two-proportion z-test returned **p = 0.069** — not statistically significant at the standard 0.05 threshold. Recommendation: extend the test before declaring a winner, rather than act on a number that could be random noise.
+**Funnel Leakage:** (keep as it is)
+
+**A/B Test Validation:** (keep as it is)
+
+**Budget Optimization:** Shift budget from Meta Ads toward Affiliate, Google Search and Google Shopping, keeping the same total, while protecting the Meta spend that reaches the high-value Anti-Ageing persona. The corrected spend data strengthens this case, because Meta's gap to breakeven is wider than first reported.
 
 **Budget Optimization:** Recommended reallocating ~£2,615 from Meta Ads into Google Shopping, Google Search, and Affiliate — same total budget, shifted toward channels already proving they convert spend into profit.
+
+## BigQuery + Looker Studio rebuild (Dec 2026)
+
+I rebuilt the cleaning and analysis layer in **Google BigQuery** (`bigquery/` folder) and published a **3-page Looker Studio dashboard** (Channel ROI, Funnel by device, RFM segments): [View dashboard](https://datastudio.google.com/reporting/9b6c5d41-5376-4255-97e6-2ebb00d620d2)
+
+**How the bug was caught:** `03_data_quality.sql` splits spend by whether the value contains "£". In MySQL, casting "£12.50" to a number silently returned 0. The BigQuery version uses `SAFE_CAST`, which returns NULL rather than 0, so a bad value stays visible instead of quietly shrinking spend.
+
+**Impact:** the conclusions held (Affiliate strongest, Meta Ads below breakeven), but paid spend was understated by 13%, which made every channel's ROAS look better than it was.
 
 ## Report Pages
 
